@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShieldCircle — اسأل قبل ما تقع</title>
+<meta name="description" content="ShieldCircle: a community anti-scam trust layer. Ask before you fall for it.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b3b39">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="styles.css">
+<!-- Pi SDK: must be included by the app; Pi Browser does not inject window.Pi -->
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="logo.svg" alt="" width="34" height="34">
+    <div>
+      <strong>ShieldCircle</strong>
+      <small data-i18n="slogan">اسأل قبل ما تقع</small>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="langToggle" class="chip" type="button">EN</button>
+    <button id="authBtn" class="chip chip-accent" type="button" data-i18n="signIn">تسجيل الدخول بـ Pi</button>
+  </div>
+</header>
+
+<div id="demoBanner" class="demo-banner" hidden data-i18n="demoBanner">
+  وضع تجريبي: البيانات المعروضة للعرض فقط، والدفع محاكاة.
+</div>
+
+<main id="app">
+  <!-- HOME -->
+  <section class="screen" data-screen="home">
+    <div class="hero">
+      <h1 data-i18n="heroTitle">ده حقيقي ولا نصب؟</h1>
+      <p data-i18n="heroBody">ابعت أي رسالة أو رابط مشبوه، وخد حكم مخاطرة واضح من فحص آلي ومراجعين موثّقي الهوية — قبل ما تضغط أو تحوّل.</p>
+      <button class="btn btn-primary" data-go="check" data-i18n="checkNow">افحص دلوقتي — مجانًا</button>
+    </div>
+
+    <article class="card alert-card" id="scamOfDay"></article>
+
+    <div class="stats">
+      <div class="stat"><strong id="statReports">—</strong><span data-i18n="statReports">بلاغات قيد المراجعة</span></div>
+      <div class="stat"><strong id="statMerchants">—</strong><span data-i18n="statMerchants">تجار موثّقون</span></div>
+      <div class="stat"><strong id="statReviewers">—</strong><span data-i18n="statReviewers">مراجعون موثّقون</span></div>
+    </div>
+
+    <h2 data-i18n="howTitle">إزاي بيشتغل؟</h2>
+    <ol class="steps">
+      <li data-i18n="step1">الزق الرسالة أو الرابط أو ارفع صورة شاشة.</li>
+      <li data-i18n="step2">فحص آلي فوري + مراجعة بشرية موثّقة الهوية.</li>
+      <li data-i18n="step3">حكم واضح: آمن / مشبوه / نصب مؤكد، مع الأسباب.</li>
+      <li data-i18n="step4">شارك بطاقة تحذير مع دائرة الأمان وفريقك.</li>
+    </ol>
+  </section>
+
+  <!-- CHECK / REPORT -->
+  <section class="screen" data-screen="check" hidden>
+    <h1 data-i18n="checkTitle">فحص رسالة أو رابط</h1>
+    <form id="reportForm">
+      <label data-i18n="fieldText">نص الرسالة المشبوهة</label>
+      <textarea id="fText" rows="4" maxlength="2000"></textarea>
+
+      <label data-i18n="fieldUrl">الرابط المشبوه (يُعرض كنص غير قابل للضغط)</label>
+      <input id="fUrl" type="text" inputmode="url" autocomplete="off" placeholder="example.com/...">
+
+      <label data-i18n="fieldImage">صورة شاشة (اختياري)</label>
+      <input id="fImage" type="file" accept="image/*">
+      <div id="imageWrap" class="image-wrap" hidden>
+        <img id="imagePreview" alt="">
+        <div id="redactLayer"></div>
+      </div>
+      <p class="hint" data-i18n="imageHint">اضغط على الصورة لإخفاء الأسماء والأرقام بمربعات سوداء قبل الإرسال. الصورة لا تُرفع في هذه النسخة؛ يُرسل وصف البلاغ فقط.</p>
+
+      <div class="row">
+        <div>
+          <label data-i18n="fieldCountry">البلد</label>
+          <select id="fCountry">
+            <option value="EG">مصر / Egypt</option>
+            <option value="SA">السعودية / Saudi Arabia</option>
+            <option value="NG">نيجيريا / Nigeria</option>
+            <option value="IN">الهند / India</option>
+            <option value="OTHER">أخرى / Other</option>
+          </select>
+        </div>
+        <label class="urgent-box">
+          <input type="checkbox" id="fUrgent">
+          <span data-i18n="urgentLabel">فحص عاجل/عميق</span>
+          <strong id="urgentPrice"></strong>
+        </label>
+      </div>
+
+      <button class="btn btn-primary" type="submit" data-i18n="submitCheck">ابعت للفحص</button>
+      <p class="hint" data-i18n="freeHint">أول فحص كل يوم مجاني. الفحص العاجل يُدفع بـ Pi فقط.</p>
+    </form>
+    <div id="verdictBox"></div>
+  </section>
+
+  <!-- ALERTS -->
+  <section class="screen" data-screen="alerts" hidden>
+    <h1 data-i18n="alertsTitle">تنبيهات النصب</h1>
+    <div class="row">
+      <select id="alertCountry">
+        <option value="" data-i18n="allCountries">كل البلاد</option>
+        <option value="EG">مصر / Egypt</option>
+        <option value="SA">السعودية / Saudi Arabia</option>
+        <option value="NG">نيجيريا / Nigeria</option>
+        <option value="IN">الهند / India</option>
+      </select>
+      <select id="alertLang">
+        <option value="" data-i18n="allLangs">كل اللغات</option>
+        <option value="ar">العربية</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div id="alertsList"></div>
+  </section>
+
+  <!-- MERCHANTS -->
+  <section class="screen" data-screen="merchants" hidden>
+    <h1 data-i18n="merchantsTitle">دليل القنوات الموثّقة</h1>
+    <p class="hint" data-i18n="merchantsHint">تحقق من قناة التاجر الرسمية قبل أي شراء. التجار يوثّقون قنواتهم باشتراك Pi ويتلقون تنبيهًا عند انتحال اسمهم.</p>
+    <div id="merchantsList"></div>
+  </section>
+
+  <!-- REVIEW -->
+  <section class="screen" data-screen="review" hidden>
+    <h1 data-i18n="reviewTitle">طابور المراجعة</h1>
+    <p class="hint" data-i18n="reviewHint">للمراجعين موثّقي الهوية. التصويت مرجّح بالسمعة، والمكافأة سمعة وشارات فقط — لا وعود مالية.</p>
+    <div id="leaderboard"></div>
+    <div id="reviewList"></div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-go="home" class="active"><span>🏠</span><small data-i18n="navHome">الرئيسية</small></button>
+  <button data-go="check"><span>🛡️</span><small data-i18n="navCheck">افحص</small></button>
+  <button data-go="alerts"><span>🚨</span><small data-i18n="navAlerts">التنبيهات</small></button>
+  <button data-go="merchants"><span>✅</span><small data-i18n="navMerchants">التجار</small></button>
+  <button data-go="review"><span>⚖️</span><small data-i18n="navReview">المراجعة</small></button>
+</nav>
+
+<div id="toast" class="toast" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
