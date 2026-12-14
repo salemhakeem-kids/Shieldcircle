@@ -1,1 +1,14 @@
-{"description":"ShieldCircle — a community anti-scam trust layer for the Pi ecosystem. Ask before you fall for it.","engines":{"node":">=18"},"name":"shieldcircle","private":true,"scripts":{"start":"node server.js","test":"node --test test/smoke.test.js"},"type":"commonjs","version":"0.1.0"}
+{
+  "description": "ShieldCircle — a community anti-scam trust layer for the Pi ecosystem. Ask before you fall for it.",
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "shieldcircle",
+  "private": true,
+  "scripts": {
+    "start": "node backend/server.js",
+    "test": "node --test test/smoke.test.js"
+  },
+  "type": "commonjs",
+  "version": "0.1.0"
+}
