@@ -97,3 +97,11 @@ test('demo auth verify returns labeled demo user', async () => {
   assert.equal(demo, true);
   assert.match(user.username, /demo/);
 });
+
+test('npm start points at the real server file (localhost:3000 Sandbox)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const pkg = require('../package.json');
+  const target = pkg.scripts.start.replace(/^node\s+/, '');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', target)), `start target missing: ${target}`);
+});
