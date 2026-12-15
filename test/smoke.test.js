@@ -1,7 +1,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
-const { createServer, automatedCheck, redact } = require('../backend/server');
+const { createServer, automatedCheck, redact, verifyUrgentPayment } = require('../backend/server');
 
 let server; let base;
 before(async () => {
@@ -104,4 +104,14 @@ test('npm start points at the real server file (localhost:3000 Sandbox)', () => 
   const pkg = require('../package.json');
   const target = pkg.scripts.start.replace(/^node\s+/, '');
   assert.ok(fs.existsSync(path.join(__dirname, '..', target)), `start target missing: ${target}`);
+});
+
+test('payment verification rejects tampered amount/direction/metadata', () => {
+  const good = { identifier: 'p1', amount: 0.1, direction: 'user_to_app',
+    metadata: { kind: 'urgent_check', reportId: 'r1' }, status: {} };
+  assert.equal(verifyUrgentPayment(good, 'p1'), null);
+  assert.equal(verifyUrgentPayment({ ...good, amount: 0.001 }, 'p1'), 'wrong_amount');
+  assert.equal(verifyUrgentPayment({ ...good, direction: 'app_to_user' }, 'p1'), 'wrong_direction');
+  assert.equal(verifyUrgentPayment({ ...good, metadata: {} }, 'p1'), 'wrong_metadata');
+  assert.equal(verifyUrgentPayment(good, 'other'), 'payment_mismatch');
 });
