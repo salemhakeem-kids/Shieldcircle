@@ -10,6 +10,9 @@
  *    the server API key from the PI_API_KEY environment variable ONLY.
  *  - Approve/complete are idempotent: repeated callbacks return the stored
  *    state and the paid feature is granted exactly once.
+ *  - Before approving/completing, the payment is fetched from Pi and its
+ *    amount/direction/metadata are verified server-side, so a tampered
+ *    client cannot get the urgent check for less than the set price.
  *  - When PI_API_KEY is unset, everything runs in clearly-labeled demo mode.
  * No A2U (app-to-user) payouts are used anywhere.
  */
@@ -161,12 +164,32 @@ async function piApi(pathname, { method = 'GET', accessToken, body } = {}) {
   return data;
 }
 
+/**
+ * Verify a PaymentDTO fetched from Pi (never trust client-sent amounts):
+ * it must be the urgent-check U2A payment at exactly the configured price.
+ */
+function verifyUrgentPayment(dto, paymentId) {
+  if (!dto || dto.identifier !== paymentId) return 'payment_mismatch';
+  if (dto.direction && dto.direction !== 'user_to_app') return 'wrong_direction';
+  if (Math.abs(Number(dto.amount) - config.urgentCheckPricePi) > 1e-9) return 'wrong_amount';
+  if (!dto.metadata || dto.metadata.kind !== 'urgent_check') return 'wrong_metadata';
+  if (dto.status && (dto.status.cancelled || dto.status.user_cancelled)) return 'cancelled';
+  return null;
+}
+
+async function fetchAndVerifyPayment(paymentId) {
+  const dto = await piApi(`/payments/${encodeURIComponent(paymentId)}`);
+  const problem = verifyUrgentPayment(dto, paymentId);
+  if (problem) throw Object.assign(new Error(problem), { code: problem });
+  return dto;
+}
+
 /** Idempotent approve: safe to call repeatedly from SDK callbacks. */
 async function approvePayment(paymentId, meta = {}) {
   let p = store.payments.get(paymentId);
   if (!p) { p = { status: 'created', txid: null, granted: false, ...meta }; store.payments.set(paymentId, p); }
   if (p.status === 'approved' || p.status === 'completed') return { ...p, paymentId, already: true };
-  if (!demoMode()) await piApi(`/payments/${encodeURIComponent(paymentId)}/approve`, { method: 'POST' });
+  if (!demoMode()) { await fetchAndVerifyPayment(paymentId); await piApi(`/payments/${encodeURIComponent(paymentId)}/approve`, { method: 'POST' }); }
   p.status = 'approved';
   return { ...p, paymentId, demo: demoMode() };
 }
@@ -177,6 +200,7 @@ async function completePayment(paymentId, txid) {
   if (!p) { p = { status: 'created', txid: null, granted: false }; store.payments.set(paymentId, p); }
   if (p.status === 'completed') return { ...p, paymentId, already: true };
   if (!demoMode()) {
+    await fetchAndVerifyPayment(paymentId);
     await piApi(`/payments/${encodeURIComponent(paymentId)}/complete`, { method: 'POST', body: { txid } });
   }
   p.status = 'completed';
@@ -327,4 +351,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, automatedCheck, redact, tallyVotes, approvePayment, completePayment, store };
+module.exports = { createServer, automatedCheck, redact, tallyVotes, approvePayment, completePayment, verifyUrgentPayment, store };
